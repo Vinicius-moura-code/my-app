@@ -1,18 +1,30 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
-import { useTaskStore } from '@/stores/task-store';
+import { useDeleteTask, useUpdateTask } from '@/hooks/mutations/use-task-mutations';
+import { useGetTask } from '@/hooks/queries/use-tasks';
 
 export default function TaskDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const task = useTaskStore((state) => state.getTaskById(String(id)));
-  const toggleTask = useTaskStore((state) => state.toggleTask);
-  const removeTask = useTaskStore((state) => state.removeTask);
+  const taskId = String(id);
+  const { data: task, isLoading } = useGetTask(taskId);
+  const updateTask = useUpdateTask();
+  const deleteTask = useDeleteTask();
+
+  if (isLoading) {
+    return (
+      <ThemedView style={styles.container}>
+        <SafeAreaView style={styles.state}>
+          <ActivityIndicator />
+        </SafeAreaView>
+      </ThemedView>
+    );
+  }
 
   if (!task) {
     return (
@@ -28,12 +40,16 @@ export default function TaskDetailScreen() {
   const currentTask = task;
 
   function handleToggle() {
-    toggleTask(currentTask.id);
+    updateTask.mutate({
+      id: currentTask.id,
+      input: { completed: !currentTask.completed },
+    });
   }
 
   function handleDelete() {
-    removeTask(currentTask.id);
-    router.replace('/');
+    deleteTask.mutate(currentTask.id, {
+      onSuccess: () => router.replace('/'),
+    });
   }
 
   return (
@@ -45,15 +61,43 @@ export default function TaskDetailScreen() {
         ) : (
           <ThemedText themeColor="textSecondary">No description.</ThemedText>
         )}
+        {currentTask.country ? (
+          <ThemedView type="backgroundElement" style={styles.countryCard}>
+            <ThemedText type="smallBold">
+              {currentTask.country.emoji} {currentTask.country.name}
+            </ThemedText>
+            {currentTask.country.capital ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                Capital: {currentTask.country.capital}
+              </ThemedText>
+            ) : null}
+            {currentTask.country.continent ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                Continent: {currentTask.country.continent}
+              </ThemedText>
+            ) : null}
+            {currentTask.country.currency ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                Currency: {currentTask.country.currency}
+              </ThemedText>
+            ) : null}
+          </ThemedView>
+        ) : null}
         <ThemedText type="small" themeColor="textSecondary">
           Status: {currentTask.completed ? 'Completed' : 'Pending'}
         </ThemedText>
         <ThemedView style={styles.actions}>
           <Button
             label={currentTask.completed ? 'Mark as pending' : 'Mark as completed'}
+            loading={updateTask.isPending}
             onPress={handleToggle}
           />
-          <Button label="Delete task" variant="secondary" onPress={handleDelete} />
+          <Button
+            label="Delete task"
+            variant="secondary"
+            loading={deleteTask.isPending}
+            onPress={handleDelete}
+          />
         </ThemedView>
       </SafeAreaView>
     </ThemedView>
@@ -68,6 +112,16 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: Spacing.four,
     gap: Spacing.three,
+  },
+  state: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countryCard: {
+    padding: Spacing.four,
+    borderRadius: Spacing.three,
+    gap: Spacing.one,
   },
   actions: {
     gap: Spacing.two,

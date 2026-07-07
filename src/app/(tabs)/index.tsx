@@ -1,15 +1,15 @@
 import { Link, router } from 'expo-router';
-import { FlatList, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { selectTasks, useTaskStore } from '@/stores/task-store';
+import { useGetTasks } from '@/hooks/queries/use-tasks';
 
 export default function HomeScreen() {
-  const tasks = useTaskStore(selectTasks);
+  const { data: tasks = [], isLoading, isError, refetch } = useGetTasks();
 
   return (
     <ThemedView style={styles.container}>
@@ -21,7 +21,18 @@ export default function HomeScreen() {
           <Button label="New task" onPress={() => router.push('/task/create')} />
         </ThemedView>
 
-        {tasks.length === 0 ? (
+        {isLoading ? (
+          <ThemedView style={styles.state}>
+            <ActivityIndicator />
+          </ThemedView>
+        ) : isError ? (
+          <ThemedView style={styles.state}>
+            <ThemedText themeColor="textSecondary">Could not load tasks.</ThemedText>
+            <Pressable onPress={() => refetch()}>
+              <ThemedText type="link">Try again</ThemedText>
+            </Pressable>
+          </ThemedView>
+        ) : tasks.length === 0 ? (
           <ThemedView style={styles.empty}>
             <ThemedText themeColor="textSecondary">No tasks yet.</ThemedText>
             <Link href="/task/create">
@@ -37,6 +48,11 @@ export default function HomeScreen() {
               <Pressable onPress={() => router.push(`/task/${item.id}`)}>
                 <ThemedView type="backgroundElement" style={styles.taskCard}>
                   <ThemedText type="smallBold">{item.title}</ThemedText>
+                  {item.country ? (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {item.country.emoji} {item.country.name}
+                    </ThemedText>
+                  ) : null}
                   {item.description ? (
                     <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
                       {item.description}
@@ -79,6 +95,12 @@ const styles = StyleSheet.create({
     lineHeight: 40,
   },
   empty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+  },
+  state: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
